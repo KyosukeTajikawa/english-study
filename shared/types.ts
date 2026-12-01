@@ -9,6 +9,7 @@
  */
 
 import type { UserProfile } from "./schemas/user";
+import type { Vocabulary, VocabularyList } from "./schemas/vocabulary";
 
 /** すべての API レスポンスはこの形を取る。 */
 export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
@@ -40,3 +41,14 @@ export interface HealthData {
 
 /** GET /api/me のレスポンス。ログイン中のユーザー。 */
 export type MeData = UserProfile;
+
+/** GET / POST / PUT /api/vocabulary(/:id) のレスポンス。単語1件。 */
+export type VocabularyData = Vocabulary;
+
+/** GET /api/vocabulary のレスポンス。ページネーション付きの一覧。 */
+export type VocabularyListData = VocabularyList;
+
+/** DELETE /api/vocabulary/:id のレスポンス。 */
+export interface VocabularyDeletedData {
+  id: string;
+}

@@ -5,6 +5,13 @@ import { getSecret } from "./lib/secrets.js";
 import { fail } from "./lib/response.js";
 import { handleHealth } from "./handlers/health.js";
 import { handleMe } from "./handlers/me.js";
+import {
+  handleCreateVocabulary,
+  handleDeleteVocabulary,
+  handleGetVocabulary,
+  handleListVocabularies,
+  handleUpdateVocabulary,
+} from "./handlers/vocabulary.js";
 
 /**
  * パス → ハンドラの振り分け。
@@ -49,6 +56,11 @@ interface Route {
 const ROUTES: Route[] = [
   { method: "GET", pattern: "/api/health", handler: handleHealth },
   { method: "GET", pattern: "/api/me", handler: handleMe },
+  { method: "GET", pattern: "/api/vocabulary", handler: handleListVocabularies },
+  { method: "POST", pattern: "/api/vocabulary", handler: handleCreateVocabulary },
+  { method: "GET", pattern: "/api/vocabulary/:id", handler: handleGetVocabulary },
+  { method: "PUT", pattern: "/api/vocabulary/:id", handler: handleUpdateVocabulary },
+  { method: "DELETE", pattern: "/api/vocabulary/:id", handler: handleDeleteVocabulary },
 ];
 
 export async function route(event: LambdaFunctionURLEvent): Promise<LambdaFunctionURLResult> {
