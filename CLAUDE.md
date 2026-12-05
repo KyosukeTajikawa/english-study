@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクトの現状
 
-このリポジトリは `create-next-app` で生成したままの状態で、アプリケーションのコードはまだ書かれていません（`src/app/page.tsx` はデフォルトのスターターページのまま）。
+ステップ5（単語帳）まで実装済み。画面は `/`、`/vocabulary`、`/vocabulary/new`、`/vocabulary/edit?id=` があり、API は `lambda/src/router.ts` に `/api/health`・`/api/me`・`/api/vocabulary(/:id)` が登録されている。以降の画面は単語帳で作った型（`shared/schemas/` の Zod スキーマ、`src/lib/api-client.ts`、`src/lib/hooks/useApiResource.ts`、`src/components/layout/AppNav.tsx`）を踏襲する。
 
 仕様の正は `doc/implementation-plan.md`、各ステップの実装詳細は `doc/steps/` にあります（いずれも日本語）。**実装前に必ず該当ステップのドキュメントを読んでください。**
 

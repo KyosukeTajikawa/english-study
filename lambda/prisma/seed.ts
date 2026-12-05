@@ -23,10 +23,8 @@ const SEED_VOCABULARIES = [
     wordType: "idiom",
     meaning: "偶然出会う／（問題などに）ぶつかる",
     coreImage: "進んでいる途中で何かに突き当たる",
-    examples: [
-      { en: "I ran into an old friend at the station.", ja: "駅で旧友にばったり会った。" },
-      { en: "We ran into a problem with the server.", ja: "サーバーで問題にぶつかった。" },
-    ],
+    // 例文は文字列の配列（shared/schemas/vocabulary.ts）。
+    examples: ["I ran into an old friend at the station.", "We ran into a problem with the server."],
     source: "シード",
   },
   {
@@ -35,7 +33,7 @@ const SEED_VOCABULARIES = [
     wordType: "word",
     meaning: "細部まで注意を払った、きわめて慎重な",
     coreImage: "一つひとつを恐れるほど丁寧に確かめる",
-    examples: [{ en: "She is meticulous about her notes.", ja: "彼女はノートの取り方がとても几帳面だ。" }],
+    examples: ["She is meticulous about her notes."],
     source: null,
   },
 ] as const;

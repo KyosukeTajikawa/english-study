@@ -30,8 +30,7 @@ export default defineConfig({
         "shared/**/*.test.ts",
         // 型定義のみ。カバレッジを水増ししない。
         "shared/types.ts",
-        // create-next-app のスターター。ステップ5で置き換えるときにこの2行を外す。
-        "src/app/page.tsx",
+        // フォントの読み込みと AppNav の配置のみ。next/font はテスト環境で動かない。
         "src/app/layout.tsx",
       ],
       thresholds: {

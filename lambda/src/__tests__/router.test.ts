@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
   getSecret: vi.fn<(name: string) => Promise<string>>(),
   verifyAccessJwt: vi.fn(),
   handleMe: vi.fn(),
+  vocabulary: {
+    handleListVocabularies: vi.fn(),
+    handleCreateVocabulary: vi.fn(),
+    handleGetVocabulary: vi.fn(),
+    handleUpdateVocabulary: vi.fn(),
+    handleDeleteVocabulary: vi.fn(),
+  },
 }));
 
 vi.mock("../lib/secrets.js", () => ({ getSecret: mocks.getSecret }));
@@ -24,6 +31,7 @@ vi.mock("../lib/auth.js", async (importOriginal) => {
 
 // /api/me は DB に触れるので差し替える。ハンドラが例外を投げた場合の確認にも使う。
 vi.mock("../handlers/me.js", () => ({ handleMe: mocks.handleMe }));
+vi.mock("../handlers/vocabulary.js", () => mocks.vocabulary);
 
 const { route } = await import("../router.js");
 const { AuthenticationError } = await import("../lib/auth.js");
@@ -197,5 +205,48 @@ describe("route: dispatch", () => {
 
     expect(result.statusCode).toBe(500);
     expect(JSON.stringify(result.body)).not.toContain("password");
+  });
+});
+
+describe("route: vocabulary", () => {
+  it.each([
+    ["GET", "/api/vocabulary", "handleListVocabularies"],
+    ["POST", "/api/vocabulary", "handleCreateVocabulary"],
+    ["GET", "/api/vocabulary/v1", "handleGetVocabulary"],
+    ["PUT", "/api/vocabulary/v1", "handleUpdateVocabulary"],
+    ["DELETE", "/api/vocabulary/v1", "handleDeleteVocabulary"],
+  ] as const)("dispatches %s %s", async (method, path, handlerName) => {
+    // Arrange
+    mocks.vocabulary[handlerName].mockResolvedValue({ statusCode: 200, body: "{}" });
+
+    // Act
+    await route(createEvent({ method, path }));
+
+    // Assert
+    expect(mocks.vocabulary[handlerName]).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes the id path parameter", async () => {
+    mocks.vocabulary.handleGetVocabulary.mockResolvedValue({ statusCode: 200, body: "{}" });
+
+    await route(createEvent({ path: "/api/vocabulary/abc%20def" }));
+
+    expect(mocks.vocabulary.handleGetVocabulary).toHaveBeenCalledWith(
+      expect.objectContaining({ params: { id: "abc def" } }),
+    );
+  });
+
+  it("returns 401 without a JWT and never reaches the handler", async () => {
+    mocks.verifyAccessJwt.mockRejectedValue(new AuthenticationError("missing access token"));
+    const event = createEvent({
+      method: "DELETE",
+      path: "/api/vocabulary/v1",
+      headers: { "x-internal-api-key": INTERNAL_KEY },
+    });
+
+    const result = parse(await route(event));
+
+    expect(result.statusCode).toBe(401);
+    expect(mocks.vocabulary.handleDeleteVocabulary).not.toHaveBeenCalled();
   });
 });
