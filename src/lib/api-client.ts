@@ -12,6 +12,16 @@ import type { ApiError, ApiResponse } from "@shared/types";
  *   JSON として読もうとすると例外になり、画面が「不明なエラー」で止まる。
  *   リダイレクトや JSON 以外の応答を検出したらページを再読み込みし、
  *   トップレベルの遷移として Access のログインフローに乗せる。
+ *
+ *   なぜ「画面は出ているのに fetch だけ失敗する」のか:
+ *   Access がログインを確認するのは、リクエストが Cloudflare に届いたときだけ。
+ *   ところが画面（HTML/JS）は Cloudflare を通らずに表示されることがある。
+ *   - 通知タップは、開きっぱなしの昨日のタブを前面に出すだけで、ページを読み込み直さない
+ *   - ブラウザのキャッシュ（ホーム画面に追加した PWA では特に）から画面を表示する
+ *   どちらもログインを確認しないまま画面が動き出し、毎回 Cloudflare に取りに行く
+ *   /api/* だけが期限切れで止められる。fetch はログイン画面を受け取っても
+ *   表示できないので、reload() で Cloudflare からページを取り直させ、
+ *   ログイン画面を出す。ログインし直せば JWT が更新され、以降の fetch は通る。
  */
 
 export type ApiResult<T> = ApiResponse<T>;
@@ -66,7 +76,9 @@ export async function apiRequest<T>(
       headers: buildHeaders(body !== undefined),
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
-      // Access のリダイレクトを追わず、opaqueredirect として検出する。
+      // リダイレクト自体を止める設定ではなく、ブラウザーが移動先へ自動で進むのを止める設定。
+      // リダイレクトの返事は JavaScript から詳しく読めず、response.type が "opaqueredirect" になる。
+      // それを検出して、Access のログイン画面へのリダイレクトならページ再読み込みでログインフローに乗せる。
       redirect: "manual",
       signal,
     });
