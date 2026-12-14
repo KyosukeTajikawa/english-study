@@ -26,6 +26,23 @@ export interface VocabularyRow {
 
 type Where = Partial<Record<keyof VocabularyRow, unknown>>;
 
+/** 値か、Prisma の数値演算（{ increment: n }）。 */
+type UpdateData = Partial<Record<keyof VocabularyRow, unknown>>;
+
+function isIncrement(value: unknown): value is { increment: number } {
+  return typeof value === "object" && value !== null && "increment" in value;
+}
+
+function applyUpdate(row: VocabularyRow, data: UpdateData): VocabularyRow {
+  const resolved = Object.fromEntries(
+    Object.entries(data).map(([key, value]) => {
+      if (!isIncrement(value)) return [key, value];
+      return [key, Number(row[key as keyof VocabularyRow]) + value.increment];
+    }),
+  );
+  return { ...row, ...resolved } as VocabularyRow;
+}
+
 interface FindManyArgs {
   where: Where;
   orderBy?: ReadonlyArray<Partial<Record<keyof VocabularyRow, "asc" | "desc">>>;
@@ -92,9 +109,9 @@ export function createFakeVocabularyDb(initialRows: readonly VocabularyRow[] = [
       rows = [...rows, row];
       return row;
     },
-    updateMany: async ({ where, data }: { where: Where; data: Partial<VocabularyRow> }) => {
+    updateMany: async ({ where, data }: { where: Where; data: UpdateData }) => {
       const targets = rows.filter((row) => matches(row, where));
-      rows = rows.map((row) => (targets.includes(row) ? { ...row, ...data, updatedAt: new Date() } : row));
+      rows = rows.map((row) => (targets.includes(row) ? { ...applyUpdate(row, data), updatedAt: new Date() } : row));
       return { count: targets.length };
     },
   };

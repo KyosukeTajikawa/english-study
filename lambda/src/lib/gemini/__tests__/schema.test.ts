@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CHOICES_PER_QUESTION, FILL_IN_BLANK_MARKER } from "../../questions/formats.js";
+import { CHOICES_PER_QUESTION, FILL_IN_BLANK_MARKER, QUESTION_FORMATS } from "../../questions/formats.js";
 import {
   EXPLANATION_MAX_LENGTH,
+  GENERATED_QUESTIONS_JSON_SCHEMA,
   PROMPT_MAX_LENGTH,
   generatedQuestionSchema,
   generatedQuestionsResponseSchema,
@@ -149,5 +150,22 @@ describe("generatedQuestionsResponseSchema", () => {
 
   it.each([null, "not json object", { items: [VALID_QUESTION] }])("rejects a malformed response: %j", (input) => {
     expect(generatedQuestionsResponseSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("GENERATED_QUESTIONS_JSON_SCHEMA", () => {
+  const item = GENERATED_QUESTIONS_JSON_SCHEMA.properties.questions.items;
+
+  it("lists the same formats as the Zod schema", () => {
+    expect(item.properties.format.enum).toEqual([...QUESTION_FORMATS]);
+  });
+
+  it("requires exactly the number of choices the Zod schema expects", () => {
+    expect(item.properties.choices.minItems).toBe(CHOICES_PER_QUESTION);
+    expect(item.properties.choices.maxItems).toBe(CHOICES_PER_QUESTION);
+  });
+
+  it("requires every field the Zod schema requires", () => {
+    expect([...item.required].sort()).toEqual(Object.keys(generatedQuestionSchema.shape).sort());
   });
 });

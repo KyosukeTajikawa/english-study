@@ -49,3 +49,12 @@ export const GEMINI_GLOBAL_DAILY_LIMIT = 100;
 
 /** この回数連続で生成に失敗した単語は、生成対象から外す。 */
 export const MAX_GENERATION_FAILURES = 3;
+
+/** 再試行の待ち時間の基準。1回目の後に 1倍、2回目の後に 2倍、と指数的に延ばす。 */
+export const GEMINI_RETRY_BASE_DELAY_MS = 1_000;
+
+/** プロンプトに載せる既存問題の要約の長さ。全文を載せるとトークンを浪費する。 */
+export const EXISTING_PROMPT_SUMMARY_LENGTH = 60;
+
+/** Gemini の日次上限のバケット名（RateLimit / GlobalRateLimit の bucket 列）。 */
+export const GEMINI_BUDGET_BUCKET = "gemini";

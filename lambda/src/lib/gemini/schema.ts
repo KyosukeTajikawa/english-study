@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CHOICES_PER_QUESTION, FILL_IN_BLANK_MARKER, questionFormatSchema } from "../questions/formats.js";
+import {
+  CHOICES_PER_QUESTION,
+  FILL_IN_BLANK_MARKER,
+  QUESTION_FORMATS,
+  questionFormatSchema,
+} from "../questions/formats.js";
 
 /**
  * Gemini が生成した問題の Zod スキーマ（doc/steps/06-question-engine.md の 5）。
@@ -59,3 +64,37 @@ export const generatedQuestionsResponseSchema = z.object({
 });
 
 export type GeneratedQuestionsResponse = z.infer<typeof generatedQuestionsResponseSchema>;
+
+/**
+ * Gemini の構造化出力に指定する JSON スキーマ（responseJsonSchema）。
+ *
+ * ★ これは「こう返してほしい」という指示にすぎず、守られる保証はない。
+ *   refine 相当の条件（answer が choices に含まれる等）は JSON スキーマで表せないので、
+ *   受け取った後に必ず generatedQuestionsResponseSchema で検証する。
+ */
+export const GENERATED_QUESTIONS_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    questions: {
+      type: "array",
+      minItems: 1,
+      items: {
+        type: "object",
+        properties: {
+          format: { type: "string", enum: [...QUESTION_FORMATS] },
+          prompt: { type: "string" },
+          choices: {
+            type: "array",
+            items: { type: "string" },
+            minItems: CHOICES_PER_QUESTION,
+            maxItems: CHOICES_PER_QUESTION,
+          },
+          answer: { type: "string" },
+          explanation: { type: "string" },
+        },
+        required: ["format", "prompt", "choices", "answer", "explanation"],
+      },
+    },
+  },
+  required: ["questions"],
+} as const;
