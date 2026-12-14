@@ -58,13 +58,13 @@ Gemini API で問題を生成し、保存して再利用する。出題時は保
 | --- | --- | --- |
 | `MIN_REPEAT_INTERVAL_DAYS` | 同じ問題を再出題しない日数 | 7 |
 | `TARGET_QUESTIONS_PER_VOCABULARY` | 1単語あたり溜めたい問題数 | 10 |
-| `MAX_QUESTIONS_PER_VOCABULARY_PER_SET` | 1セット内の同一単語の上限 | 3 |
-| `MASTERY_CORRECT_COUNT` | **定着とみなす正解回数** | 3 |
+| `MAX_QUESTIONS_PER_VOCABULARY_PER_SET` | 1セット内の同一単語の上限 | 2 |
+| `MASTERY_CORRECT_COUNT` | **定着とみなす正解回数** | 5 |
 | `GEMINI_MAX_RETRIES` | 生成の再試行回数 | 3 |
 | `GEMINI_TIMEOUT_MS` | 1回の生成のタイムアウト | 10000 |
 | `GEMINI_TOTAL_BUDGET_MS` | 再試行を含む合計の上限 | 30000 |
-| `GEMINI_DAILY_CALL_LIMIT` | 1日あたりの Gemini 呼び出し上限（ユーザー単位） | 50 |
-| `GEMINI_GLOBAL_DAILY_LIMIT` | **同（アプリ全体）** | 200 |
+| `GEMINI_DAILY_CALL_LIMIT` | 1日あたりの Gemini 呼び出し上限（ユーザー単位） | 30 |
+| `GEMINI_GLOBAL_DAILY_LIMIT` | **同（アプリ全体）** | 100 |
 | `MAX_GENERATION_FAILURES` | この回数失敗した単語は生成対象から外す | 3 |
 | `DAILY_QUESTION_COUNT` | 復習の出題数 | 10 |
 
