@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../lib/db.js";
 import type { ExistingQuestion } from "../lib/gemini/generate.js";
 import type { GeneratedQuestion } from "../lib/gemini/schema.js";
+import type { ServableQuestion } from "../lib/questions/selection.js";
 
 /**
  * Question のデータアクセス。
@@ -20,6 +21,20 @@ export async function listQuestionSummaries(
   return db.question.findMany({
     where: { vocabularyId, vocabulary: { userId, deletedAt: null } },
     select: { format: true, prompt: true },
+  });
+}
+
+/**
+ * 出題選択の対象になる問題（ユーザーの有効な単語のもの全件）。
+ *
+ * ★ answer / explanation は select しない。選択には不要で、出題 API に漏れる経路を作らないため。
+ * 件数は「単語数 × TARGET_QUESTIONS_PER_VOCABULARY」程度で頭打ちになり、取得する列も小さいので
+ * ページングしない。間隔条件の絞り込みと段階的緩和は selection.ts の partitionByInterval で行う。
+ */
+export async function listServableQuestions(db: PrismaClient, userId: string): Promise<ServableQuestion[]> {
+  return db.question.findMany({
+    where: { vocabulary: { userId, deletedAt: null } },
+    select: { id: true, vocabularyId: true, format: true, lastServedAt: true },
   });
 }
 

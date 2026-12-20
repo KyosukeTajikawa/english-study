@@ -36,7 +36,8 @@ Gemini API で問題を生成し、保存して再利用する。出題時は保
 | `lambda/src/lib/gemini/schema.ts` | 新規 | 生成結果の Zod スキーマ |
 | `lambda/src/lib/gemini/generate.ts` | 新規 | 生成 + 再試行 + フォールバック |
 | `lambda/src/lib/questions/formats.ts` | 新規 | 出題形式の定義 |
-| `lambda/src/lib/questions/selection.ts` | 新規 | **出題選択（純粋関数・最重要）** |
+| `lambda/src/lib/questions/selection.ts` | 新規 | **出題選択（純粋関数・最重要）**。間隔制御と段階的緩和（`partitionByInterval`）も含む |
+| `lambda/src/lib/questions/fallback.ts` | 新規 | 保存済みで足りるか判定し、不足分の生成計画を返す（純粋関数。下記4） |
 | `lambda/src/lib/constants.ts` | 新規 | 定数を集約 |
 | `lambda/src/repositories/question.ts` | 新規 | Question の永続化 |
 | `lambda/src/repositories/attempt.ts` | 新規 | Attempt の集計取得 |
@@ -143,6 +144,8 @@ selectQuestions({
 1. 間隔条件を満たす問題
 2. 満たさないが未正解の問題
 3. すべての問題（間隔条件を無視）
+
+`partitionByInterval(pool, attemptStats, now)` が `{ candidates, recentlyServed }` を返す（純粋関数）。`pool` は `listServableQuestions()` の結果、`attemptStats` は `listAttemptStats()` の結果。
 
 出題が確定した時点で `lastServedAt` を更新する。**解答時ではなく出題時。** 解かずに離脱した問題も「出した」扱いにする。
 

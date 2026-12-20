@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../../lib/db.js";
 import type { GeneratedQuestion } from "../../lib/gemini/schema.js";
-import { listQuestionSummaries, saveGeneratedQuestions } from "../question.js";
+import { listQuestionSummaries, listServableQuestions, saveGeneratedQuestions } from "../question.js";
 
 const OWNER = "user-1";
 const VOCABULARY_ID = "vocabulary-1";
@@ -78,5 +78,23 @@ describe("saveGeneratedQuestions", () => {
     expect(saved).toBe(0);
     expect(db.vocabulary.findFirst).not.toHaveBeenCalled();
     expect(db.question.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listServableQuestions", () => {
+  it("returns the user's active questions without the answer or explanation", async () => {
+    // Arrange
+    const rows = [{ id: "q-1", vocabularyId: VOCABULARY_ID, format: "word-to-meaning", lastServedAt: null }];
+    const { db, client } = createDb({ rows });
+
+    // Act
+    const result = await listServableQuestions(client, OWNER);
+
+    // Assert
+    expect(result).toEqual(rows);
+    expect(db.question.findMany).toHaveBeenCalledWith({
+      where: { vocabulary: { userId: OWNER, deletedAt: null } },
+      select: { id: true, vocabularyId: true, format: true, lastServedAt: true },
+    });
   });
 });
