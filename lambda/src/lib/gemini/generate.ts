@@ -57,10 +57,12 @@ export async function generateQuestionsForVocabulary(
   const sleep = deps.sleep ?? defaultSleep;
   const prompt = buildQuestionPrompt({
     vocabulary,
+    // ["word-to-meaning", "fill-in-blank"]のオブジェクトで、既存の問題が少ない形式から順に割り振る。未知の形式（古いデータ等）は数えない。
     formats: planFormats(
       existingQuestions.map((question) => question.format),
       count,
     ),
+    // promptはprompt: "She ___ the door quietly."のように、問題ごとに変わる文にする。単語や意味をそのままpromptにすると、同じ単語の問題がすべて同じpromptになり、重複チェックで全部弾かれる。
     existingPrompts: existingQuestions.map((question) => question.prompt),
   });
   const existingKeys = new Set(existingQuestions.map((question) => normalizePrompt(question.prompt)));
