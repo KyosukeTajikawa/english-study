@@ -24,6 +24,7 @@ const TABLES = [
   "DailySet",
   "PushSubscription",
   "RateLimit",
+  "GlobalRateLimit",
 ] as const;
 
 async function main(): Promise<void> {

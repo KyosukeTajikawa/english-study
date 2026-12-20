@@ -5,6 +5,7 @@ import {
   deleteVocabulary,
   getVocabulary,
   listVocabularies,
+  recordGenerationOutcome,
   updateVocabulary,
 } from "../vocabulary.js";
 import { createFakeVocabularyDb, createRow } from "./fake-vocabulary-db.js";
@@ -173,5 +174,36 @@ describe("deleteVocabulary", () => {
 
     expect(await deleteVocabulary(db, OWNER, "v1")).toBe(false);
     expect(rows()[0]?.deletedAt).toEqual(deletedAt);
+  });
+});
+
+describe("recordGenerationOutcome", () => {
+  const attemptedAt = day(10);
+
+  it("resets the failure count after a successful generation", async () => {
+    // Arrange
+    const { db, rows } = createFakeVocabularyDb([createRow({ id: "v1", userId: OWNER, generationFailCount: 2 })]);
+
+    // Act
+    await recordGenerationOutcome(db, OWNER, "v1", "succeeded", attemptedAt);
+
+    // Assert
+    expect(rows()[0]).toMatchObject({ generationFailCount: 0, lastGenerationAttemptAt: attemptedAt });
+  });
+
+  it("increments the failure count after a failed generation", async () => {
+    const { db, rows } = createFakeVocabularyDb([createRow({ id: "v1", userId: OWNER, generationFailCount: 1 })]);
+
+    await recordGenerationOutcome(db, OWNER, "v1", "failed", attemptedAt);
+
+    expect(rows()[0]).toMatchObject({ generationFailCount: 2, lastGenerationAttemptAt: attemptedAt });
+  });
+
+  it("does not touch another user's vocabulary", async () => {
+    const { db, rows } = createFakeVocabularyDb([createRow({ id: "v1", userId: OTHER, generationFailCount: 1 })]);
+
+    await recordGenerationOutcome(db, OWNER, "v1", "failed", attemptedAt);
+
+    expect(rows()[0]).toMatchObject({ generationFailCount: 1, lastGenerationAttemptAt: null });
   });
 });
