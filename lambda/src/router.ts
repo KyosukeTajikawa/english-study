@@ -3,7 +3,9 @@ import { AuthenticationError, verifyAccessJwt, type AccessIdentity } from "./lib
 import { hasInternalKeyHeader, isValidInternalKey } from "./lib/internal-auth.js";
 import { getSecret } from "./lib/secrets.js";
 import { fail } from "./lib/response.js";
+import { handleSubmitAnswer } from "./handlers/answer.js";
 import { handleHealth } from "./handlers/health.js";
+import { handleListHistory } from "./handlers/history.js";
 import { handleMe } from "./handlers/me.js";
 import {
   handleCreateVocabulary,
@@ -61,6 +63,8 @@ const ROUTES: Route[] = [
   { method: "GET", pattern: "/api/vocabulary/:id", handler: handleGetVocabulary },
   { method: "PUT", pattern: "/api/vocabulary/:id", handler: handleUpdateVocabulary },
   { method: "DELETE", pattern: "/api/vocabulary/:id", handler: handleDeleteVocabulary },
+  { method: "POST", pattern: "/api/answer", handler: handleSubmitAnswer },
+  { method: "GET", pattern: "/api/history", handler: handleListHistory },
 ];
 
 export async function route(event: LambdaFunctionURLEvent): Promise<LambdaFunctionURLResult> {

@@ -8,6 +8,7 @@
  * 型は z.infer で導出する（同じ制約を二度書かない）。
  */
 
+import type { AnswerResult, HistoryList } from "./schemas/study";
 import type { UserProfile } from "./schemas/user";
 import type { Vocabulary, VocabularyList } from "./schemas/vocabulary";
 
@@ -52,3 +53,15 @@ export type VocabularyListData = VocabularyList;
 export interface VocabularyDeletedData {
   id: string;
 }
+
+/** POST /api/answer のレスポンス。201（記録した）/ 409（解答済み。最初の結果）で同じ形。 */
+export type AnswerData = AnswerResult;
+
+/** GET /api/history のレスポンス。新しい順、ページネーション付き。 */
+export type HistoryListData = HistoryList;
+
+/**
+ * 出題 API（ステップ8）が返す問題。answer と explanation を持たない。
+ * 定義は shared/schemas/study.ts の questionForClientSchema。
+ */
+export type { QuestionForClient } from "./schemas/study";

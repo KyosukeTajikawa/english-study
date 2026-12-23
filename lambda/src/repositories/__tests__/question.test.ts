@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../../lib/db.js";
 import type { GeneratedQuestion } from "../../lib/gemini/schema.js";
-import { listQuestionSummaries, listServableQuestions, saveGeneratedQuestions } from "../question.js";
+import {
+  getGradableQuestion,
+  listQuestionSummaries,
+  listServableQuestions,
+  saveGeneratedQuestions,
+} from "../question.js";
 
 const OWNER = "user-1";
 const VOCABULARY_ID = "vocabulary-1";
@@ -19,6 +24,7 @@ function createDb({ owned = true, rows = [] as unknown[] } = {}) {
   const db = {
     question: {
       findMany: vi.fn(async () => rows),
+      findFirst: vi.fn(async () => rows[0] ?? null),
       createMany: vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })),
     },
     vocabulary: {
@@ -96,5 +102,29 @@ describe("listServableQuestions", () => {
       where: { vocabulary: { userId: OWNER, deletedAt: null } },
       select: { id: true, vocabularyId: true, format: true, lastServedAt: true },
     });
+  });
+});
+
+describe("getGradableQuestion", () => {
+  it("looks the question up through the user's vocabulary (Question has no userId)", async () => {
+    // Arrange
+    const row = { id: "q-1", answer: "偶然出会う", explanation: "解説" };
+    const { db, client } = createDb({ rows: [row] });
+
+    // Act
+    const result = await getGradableQuestion(client, OWNER, "q-1");
+
+    // Assert
+    expect(result).toEqual(row);
+    expect(db.question.findFirst).toHaveBeenCalledWith({
+      where: { id: "q-1", vocabulary: { userId: OWNER } },
+      select: { id: true, answer: true, explanation: true },
+    });
+  });
+
+  it("returns null for another user's or a missing question", async () => {
+    const { client } = createDb();
+
+    expect(await getGradableQuestion(client, OWNER, "q-1")).toBeNull();
   });
 });

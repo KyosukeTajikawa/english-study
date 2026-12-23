@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { QUESTION_FORMATS, type QuestionFormat } from "@shared/schemas/question-format";
 
 /**
  * 出題形式の定義（doc/steps/06-question-engine.md「着手前に確定すること」）。
@@ -8,10 +8,8 @@ import { z } from "zod";
  *   記述式を足すときは choices を nullable にし、検証を形式ごとに分岐させること。
  */
 
-export const QUESTION_FORMATS = ["meaning-to-word", "word-to-meaning", "fill-in-blank"] as const;
-
-export const questionFormatSchema = z.enum(QUESTION_FORMATS);
-export type QuestionFormat = z.infer<typeof questionFormatSchema>;
+// 形式の一覧はフロントの問題表示でも使うので shared に置き、ここから再輸出する。
+export { QUESTION_FORMATS, questionFormatSchema, type QuestionFormat } from "@shared/schemas/question-format";
 
 /** 選択式の選択肢数。全形式で共通。 */
 export const CHOICES_PER_QUESTION = 4;
