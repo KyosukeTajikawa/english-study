@@ -1,3 +1,5 @@
+import type { HistoryList, HistoryQuery } from "@shared/schemas/study";
+import { Prisma } from "../generated/prisma/client.js";
 import type { PrismaClient } from "../lib/db.js";
 import type { AttemptStat } from "../lib/questions/selection.js";
 
@@ -64,5 +66,120 @@ function toStat(questionId: string, { correct, incorrect }: Groups): AttemptStat
     incorrectCount: incorrect.count,
     lastAnsweredAt: new Date(Math.max(correctMs, incorrectMs)),
     isLastCorrect,
+  };
+}
+
+export interface NewAttempt {
+  questionId: string;
+  dailySetId: string;
+  answer: string;
+  isCorrect: boolean;
+}
+
+/** "duplicate" は同じセットの同じ問題に解答済み（@@unique([dailySetId, questionId]) に衝突）。 */
+export type CreateAttemptResult = "created" | "duplicate";
+
+/** 一意制約違反の Prisma のエラーコード。 */
+const UNIQUE_CONSTRAINT_VIOLATION = "P2002";
+
+/**
+ * 解答を記録する。
+ *
+ * ★ 呼ぶ前に、問題とセットがどちらも userId のものであり、セットに問題が含まれることを
+ *   確認しておくこと。Attempt.userId と question.vocabulary.userId の一致は DB 制約では
+ *   保証できない（doc/steps/07-study-screen.md の 2-2）。
+ * ★ 重複は先に検索せず、一意制約に任せる。検索してから作る二段構えは同時送信で競合する。
+ */
+export async function createAttempt(
+  db: PrismaClient,
+  userId: string,
+  attempt: NewAttempt,
+): Promise<CreateAttemptResult> {
+  try {
+    await db.attempt.create({ data: { userId, ...attempt }, select: { id: true } });
+    return "created";
+  } catch (cause) {
+    if (isUniqueConstraintViolation(cause)) return "duplicate";
+    throw cause;
+  }
+}
+
+function isUniqueConstraintViolation(cause: unknown): boolean {
+  return cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === UNIQUE_CONSTRAINT_VIOLATION;
+}
+
+export interface RecordedAttempt {
+  answer: string;
+  isCorrect: boolean;
+}
+
+/** セット内の、ある問題への解答。重複解答のときに最初の結果を返すために使う。 */
+export async function findAttemptInDailySet(
+  db: PrismaClient,
+  userId: string,
+  dailySetId: string,
+  questionId: string,
+): Promise<RecordedAttempt | null> {
+  return db.attempt.findFirst({
+    where: { userId, dailySetId, questionId },
+    select: { answer: true, isCorrect: true },
+  });
+}
+
+const HISTORY_SELECT = {
+  id: true,
+  answer: true,
+  isCorrect: true,
+  answeredAt: true,
+  question: {
+    select: { id: true, prompt: true, answer: true, vocabulary: { select: { id: true, word: true } } },
+  },
+} as const;
+
+interface HistoryRow {
+  id: string;
+  answer: string;
+  isCorrect: boolean;
+  answeredAt: Date;
+  question: { id: string; prompt: string; answer: string; vocabulary: { id: string; word: string } };
+}
+
+/**
+ * 学習履歴（新しい順、ページング付き）。
+ *
+ * インデックス Attempt(userId, answeredAt) を使う。削除済みの単語の解答も履歴として残す
+ * （論理削除にしている理由そのもの。必須ルール 9）。
+ */
+export async function listAttemptHistory(
+  db: PrismaClient,
+  userId: string,
+  { limit, offset }: HistoryQuery,
+): Promise<HistoryList> {
+  const where = { userId };
+  const [rows, total] = await Promise.all([
+    db.attempt.findMany({
+      where,
+      // answeredAt が同時刻の行でも並びが揺れないよう id を第2キーにする。
+      orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
+      take: limit,
+      skip: offset,
+      select: HISTORY_SELECT,
+    }),
+    db.attempt.count({ where }),
+  ]);
+  return { items: rows.map(toHistoryItem), total, limit, offset };
+}
+
+function toHistoryItem(row: HistoryRow): HistoryList["items"][number] {
+  return {
+    id: row.id,
+    questionId: row.question.id,
+    vocabularyId: row.question.vocabulary.id,
+    word: row.question.vocabulary.word,
+    prompt: row.question.prompt,
+    answer: row.answer,
+    correctAnswer: row.question.answer,
+    isCorrect: row.isCorrect,
+    answeredAt: row.answeredAt.toISOString(),
   };
 }
