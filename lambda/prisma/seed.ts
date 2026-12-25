@@ -73,6 +73,9 @@ const SEED_QUESTIONS = [
   },
 ] as const;
 
+/** シードの問題の ID。E2E の固定データ（e2e-fixtures.ts）が復習セットに入れる。 */
+export const SEED_QUESTION_IDS = SEED_QUESTIONS.map((question) => question.id);
+
 /**
  * シードを投入する。reset-test-db.ts からも呼ぶ（テスト用 DB をリセットした後）。
  * 呼び出し側が db の接続と切断を管理する。
