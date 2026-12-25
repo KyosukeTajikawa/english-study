@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import type { Vocabulary } from "@shared/schemas/vocabulary";
+import { Pagination } from "@/components/ui/Pagination";
 import { VocabularyList } from "@/components/vocabulary/VocabularyList";
 import { ErrorMessage, LoadingMessage } from "@/components/ui/ResourceStatus";
 import { deleteVocabulary, listVocabularies } from "@/lib/api/vocabulary";
@@ -70,6 +71,7 @@ export default function VocabularyPage() {
           <Pagination
             offset={offset}
             total={state.data.total}
+            pageSize={PAGE_SIZE}
             onPrevious={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             onNext={() => setOffset(offset + PAGE_SIZE)}
           />
@@ -87,34 +89,5 @@ function EmptyState() {
         最初の単語を登録する
       </Link>
     </div>
-  );
-}
-
-interface PaginationProps {
-  offset: number;
-  total: number;
-  onPrevious: () => void;
-  onNext: () => void;
-}
-
-function Pagination({ offset, total, onPrevious, onNext }: PaginationProps) {
-  const hasPrevious = offset > 0;
-  const hasNext = offset + PAGE_SIZE < total;
-  if (!hasPrevious && !hasNext) return null;
-
-  const first = offset + 1;
-  const last = Math.min(offset + PAGE_SIZE, total);
-  return (
-    <nav aria-label="ページ送り" className="mt-6 flex items-center justify-between text-sm">
-      <button type="button" onClick={onPrevious} disabled={!hasPrevious} className="underline disabled:opacity-40">
-        前へ
-      </button>
-      <span>
-        {first}〜{last} 件 / 全 {total} 件
-      </span>
-      <button type="button" onClick={onNext} disabled={!hasNext} className="underline disabled:opacity-40">
-        次へ
-      </button>
-    </nav>
   );
 }

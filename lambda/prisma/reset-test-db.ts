@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { createPrismaClient } from "../src/lib/db.js";
 import { resolveTestDatabaseUrl } from "../src/lib/test-database.js";
+import { seedE2eFixtures } from "./e2e-fixtures.js";
 import { seedDatabase } from "./seed.js";
 
 /**
@@ -45,7 +46,9 @@ async function main(): Promise<void> {
     console.log(`reset: ${TABLES.length} tables truncated`);
 
     // シードは seed.ts の import 時点の環境変数を見るため、ここで読んだ値を明示的に渡す。
-    await seedDatabase(db, (process.env.SEED_USER_EMAIL ?? "seed@example.com").toLowerCase());
+    const email = (process.env.SEED_USER_EMAIL ?? "seed@example.com").toLowerCase();
+    await seedDatabase(db, email);
+    await seedE2eFixtures(db, email);
   } finally {
     await db.$disconnect();
   }

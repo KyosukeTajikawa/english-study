@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   { href: "/", label: "ホーム" },
   { href: "/vocabulary", label: "単語帳" },
+  { href: "/history", label: "履歴" },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
