@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./pagination";
+
+export { LIST_LIMIT_DEFAULT, LIST_LIMIT_MAX } from "./pagination";
 
 /**
  * 単語帳の Zod スキーマ。フロントのフォーム検証と Lambda の入力検証で共用する
@@ -11,10 +14,6 @@ export const CORE_IMAGE_MAX_LENGTH = 500;
 export const SOURCE_MAX_LENGTH = 200;
 export const EXAMPLE_MAX_LENGTH = 300;
 export const EXAMPLES_MAX_COUNT = 5;
-
-/** 一覧の1ページあたりの件数の既定値と上限。上限が無いと不要に重いクエリを許す。 */
-export const LIST_LIMIT_DEFAULT = 20;
-export const LIST_LIMIT_MAX = 100;
 
 export const WORD_TYPES = ["word", "idiom"] as const;
 export const wordTypeSchema = z.enum(WORD_TYPES, { error: "種別を選んでください。" });
@@ -59,20 +58,8 @@ export type VocabularyFormInput = z.input<typeof vocabularyInputSchema>;
 /** 検証・正規化済みの入力。リポジトリにはこちらを渡す。 */
 export type VocabularyInput = z.output<typeof vocabularyInputSchema>;
 
-/** GET /api/vocabulary のクエリ。値は文字列で届くので数値に変換する。 */
-export const vocabularyListQuerySchema = z.object({
-  limit: z.coerce
-    .number({ error: "limit は数値で指定してください。" })
-    .int({ error: "limit は整数で指定してください。" })
-    .min(1, { error: "limit は1以上で指定してください。" })
-    .max(LIST_LIMIT_MAX, { error: `limit は${LIST_LIMIT_MAX}以下で指定してください。` })
-    .default(LIST_LIMIT_DEFAULT),
-  offset: z.coerce
-    .number({ error: "offset は数値で指定してください。" })
-    .int({ error: "offset は整数で指定してください。" })
-    .min(0, { error: "offset は0以上で指定してください。" })
-    .default(0),
-});
+/** GET /api/vocabulary のクエリ。 */
+export const vocabularyListQuerySchema = paginationQuerySchema;
 
 export type VocabularyListQuery = z.output<typeof vocabularyListQuerySchema>;
 

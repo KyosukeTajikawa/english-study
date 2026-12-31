@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     handleUpdateVocabulary: vi.fn(),
     handleDeleteVocabulary: vi.fn(),
   },
+  handleSubmitAnswer: vi.fn(),
+  handleListHistory: vi.fn(),
 }));
 
 vi.mock("../lib/secrets.js", () => ({ getSecret: mocks.getSecret }));
@@ -32,6 +34,8 @@ vi.mock("../lib/auth.js", async (importOriginal) => {
 // /api/me は DB に触れるので差し替える。ハンドラが例外を投げた場合の確認にも使う。
 vi.mock("../handlers/me.js", () => ({ handleMe: mocks.handleMe }));
 vi.mock("../handlers/vocabulary.js", () => mocks.vocabulary);
+vi.mock("../handlers/answer.js", () => ({ handleSubmitAnswer: mocks.handleSubmitAnswer }));
+vi.mock("../handlers/history.js", () => ({ handleListHistory: mocks.handleListHistory }));
 
 const { route } = await import("../router.js");
 const { AuthenticationError } = await import("../lib/auth.js");
@@ -248,5 +252,42 @@ describe("route: vocabulary", () => {
 
     expect(result.statusCode).toBe(401);
     expect(mocks.vocabulary.handleDeleteVocabulary).not.toHaveBeenCalled();
+  });
+});
+
+describe("route: study", () => {
+  it("dispatches POST /api/answer", async () => {
+    // Arrange
+    mocks.handleSubmitAnswer.mockResolvedValue({ statusCode: 201, body: "{}" });
+
+    // Act
+    await route(createEvent({ method: "POST", path: "/api/answer" }));
+
+    // Assert
+    expect(mocks.handleSubmitAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it("dispatches GET /api/history", async () => {
+    mocks.handleListHistory.mockResolvedValue({ statusCode: 200, body: "{}" });
+
+    await route(createEvent({ path: "/api/history" }));
+
+    expect(mocks.handleListHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 405 for GET /api/answer", async () => {
+    const result = parse(await route(createEvent({ path: "/api/answer" })));
+
+    expect(result.statusCode).toBe(405);
+    expect(mocks.handleSubmitAnswer).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 for POST /api/answer without a JWT and never reaches the handler", async () => {
+    mocks.verifyAccessJwt.mockRejectedValue(new AuthenticationError("missing access token"));
+
+    const result = parse(await route(createEvent({ method: "POST", path: "/api/answer" })));
+
+    expect(result.statusCode).toBe(401);
+    expect(mocks.handleSubmitAnswer).not.toHaveBeenCalled();
   });
 });

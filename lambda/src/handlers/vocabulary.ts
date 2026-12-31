@@ -1,8 +1,7 @@
 import type { LambdaFunctionURLResult } from "aws-lambda";
 import { vocabularyInputSchema, vocabularyListQuerySchema } from "@shared/schemas/vocabulary";
-import { getAuthenticatedUser } from "../lib/auth.js";
-import { getDb, type PrismaClient } from "../lib/db.js";
 import { fail, ok } from "../lib/response.js";
+import { openSession } from "../lib/session.js";
 import { validate, validateJsonBody } from "../lib/validation.js";
 import {
   createVocabulary,
@@ -25,17 +24,6 @@ import type { RequestContext } from "../router.js";
  */
 
 const NOT_FOUND_MESSAGE = "単語が見つかりません。";
-
-interface Session {
-  db: PrismaClient;
-  userId: string;
-}
-
-async function openSession(context: RequestContext): Promise<Session> {
-  const db = await getDb();
-  const { userId } = await getAuthenticatedUser(db, context.identity);
-  return { db, userId };
-}
 
 /** ルートの :id。router はパターンに一致したときだけ呼ぶので、欠けることはない。 */
 function idParam(context: RequestContext): string {
