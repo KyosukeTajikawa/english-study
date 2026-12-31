@@ -12,6 +12,7 @@ describe("AppNav", () => {
     ["/", "ホーム"],
     ["/vocabulary", "単語帳"],
     ["/vocabulary/edit", "単語帳"],
+    ["/history", "履歴"],
   ])("marks the current section on %s", (path, label) => {
     // Arrange
     pathname.current = path;
