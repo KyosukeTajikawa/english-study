@@ -111,3 +111,27 @@ export async function deleteVocabulary(db: PrismaClient, userId: string, id: str
   });
   return count > 0;
 }
+
+export type GenerationOutcome = "succeeded" | "failed";
+
+/**
+ * 問題生成の結果を記録する。成功で失敗回数を 0 に戻し、失敗で 1 増やす。
+ * 失敗が MAX_GENERATION_FAILURES 回続いた単語は夜間バッチの対象から外れる（ステップ9）。
+ *
+ * ★ 日次上限による見送りは単語の責任ではないので、呼び出し側は記録しないこと。
+ */
+export async function recordGenerationOutcome(
+  db: PrismaClient,
+  userId: string,
+  id: string,
+  outcome: GenerationOutcome,
+  attemptedAt: Date,
+): Promise<void> {
+  await db.vocabulary.updateMany({
+    where: { id, ...activeScope(userId) },
+    data: {
+      generationFailCount: outcome === "succeeded" ? 0 : { increment: 1 },
+      lastGenerationAttemptAt: attemptedAt,
+    },
+  });
+}

@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "^3.1136.0",
+    "@google/genai": "3.6.1",
     "@neondatabase/serverless": "1.2.0",
     "@prisma/adapter-neon": "7.10.0",
     "@prisma/client": "7.10.0",

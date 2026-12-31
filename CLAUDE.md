@@ -65,10 +65,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 未確定事項（勝手に決めず、実装前にユーザーに確認する）
 
-- Gemini の無料枠（モデルごとの1日あたり上限）— ステップ2で実測する
-- 出題形式（`Question.format`）の具体的な一覧 — ステップ6の着手前に確定する
+- Gemini の無料枠（モデルごとの1日あたり上限）— 実測値が未記録。暫定で `lambda/src/lib/constants.ts` の 100（全体）/ 30（ユーザー）を使う
 
 ### 決定済み（再検討しないこと）
+
+- **出題形式は選択式（4択）の3種のみ**: `meaning-to-word` / `word-to-meaning` / `fill-in-blank`（`lambda/src/lib/questions/formats.ts`）
 
 - **自由学習画面（`/study`）は作らない。** 復習（`/review`）に一本化
 - **DB 接続は Neon の pooled + WebSocket。** HTTP ドライバはトランザクション非対応のため使わない

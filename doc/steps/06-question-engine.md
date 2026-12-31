@@ -31,16 +31,23 @@ Gemini API で問題を生成し、保存して再利用する。出題時は保
 
 | パス | 種別 | 役割 |
 | --- | --- | --- |
-| `lambda/src/lib/gemini/client.ts` | 新規 | Gemini クライアント |
+| `lambda/src/lib/gemini/client.ts` | 新規 | Gemini クライアント（API キーは引数で受け取る） |
 | `lambda/src/lib/gemini/prompt.ts` | 新規 | プロンプト組み立て（純粋関数） |
 | `lambda/src/lib/gemini/schema.ts` | 新規 | 生成結果の Zod スキーマ |
 | `lambda/src/lib/gemini/generate.ts` | 新規 | 生成 + 再試行 + フォールバック |
 | `lambda/src/lib/questions/formats.ts` | 新規 | 出題形式の定義 |
-| `lambda/src/lib/questions/selection.ts` | 新規 | **出題選択（純粋関数・最重要）** |
+| `lambda/src/lib/questions/selection.ts` | 新規 | **出題選択（純粋関数・最重要）**。間隔制御と段階的緩和（`partitionByInterval`）も含む |
+| `lambda/src/lib/questions/fallback.ts` | 新規 | 保存済みで足りるか判定し、不足分の生成計画を返す（純粋関数。下記4） |
 | `lambda/src/lib/constants.ts` | 新規 | 定数を集約 |
 | `lambda/src/repositories/question.ts` | 新規 | Question の永続化 |
 | `lambda/src/repositories/attempt.ts` | 新規 | Attempt の集計取得 |
 | `lambda/src/lib/gemini/budget.ts` | 新規 | Gemini 呼び出しの日次上限（簡易サーキットブレーカー） |
+| `lambda/src/lib/questions/register.ts` | 新規 | 生成 → 保存 → 生成結果の記録をつなぐ入口 |
+| `lambda/src/repositories/vocabulary.ts` | 変更 | 生成結果（`generationFailCount`）の記録を追加 |
+| `lambda/prisma/schema.prisma` | 変更 | `GlobalRateLimit` を追加（下記 1-2） |
+| `lambda/prisma/seed.ts` | 変更 | ダミーの `Question` を追加（下記 7） |
+
+**Gemini API キーの SSM 取得（`secrets.ts` の `GEMINI_API_KEY`・`template.yaml`）はこのステップでは入れない。** 生成を呼ぶハンドラが無いため。ステップ8・9で呼び出し元と一緒に設定する。
 
 **出題取得の API はこのステップでは作らない。** 自由学習画面を作らない方針のため、出題は復習経路（ステップ8の `handlers/review.ts`）に集約する。ここで `handlers/questions.ts` を作ると誰にも呼ばれない死んだコードになる。
 
@@ -58,15 +65,19 @@ Gemini API で問題を生成し、保存して再利用する。出題時は保
 | --- | --- | --- |
 | `MIN_REPEAT_INTERVAL_DAYS` | 同じ問題を再出題しない日数 | 7 |
 | `TARGET_QUESTIONS_PER_VOCABULARY` | 1単語あたり溜めたい問題数 | 10 |
-| `MAX_QUESTIONS_PER_VOCABULARY_PER_SET` | 1セット内の同一単語の上限 | 3 |
-| `MASTERY_CORRECT_COUNT` | **定着とみなす正解回数** | 3 |
+| `MAX_QUESTIONS_PER_VOCABULARY_PER_SET` | 1セット内の同一単語の上限 | 2 |
+| `MASTERY_CORRECT_COUNT` | **定着とみなす正解回数** | 5 |
 | `GEMINI_MAX_RETRIES` | 生成の再試行回数 | 3 |
 | `GEMINI_TIMEOUT_MS` | 1回の生成のタイムアウト | 10000 |
 | `GEMINI_TOTAL_BUDGET_MS` | 再試行を含む合計の上限 | 30000 |
-| `GEMINI_DAILY_CALL_LIMIT` | 1日あたりの Gemini 呼び出し上限（ユーザー単位） | 50 |
-| `GEMINI_GLOBAL_DAILY_LIMIT` | **同（アプリ全体）** | 200 |
+| `GEMINI_DAILY_CALL_LIMIT` | 1日あたりの Gemini 呼び出し上限（ユーザー単位） | 30 |
+| `GEMINI_GLOBAL_DAILY_LIMIT` | **同（アプリ全体）** | 100 |
 | `MAX_GENERATION_FAILURES` | この回数失敗した単語は生成対象から外す | 3 |
 | `DAILY_QUESTION_COUNT` | 復習の出題数 | 10 |
+| `GEMINI_MODEL` | 使用するモデル | `gemini-3.5-flash-lite` |
+| `GEMINI_RETRY_BASE_DELAY_MS` | 再試行の待ち時間の基準（1倍・2倍・4倍と延ばす） | 1000 |
+| `EXISTING_PROMPT_SUMMARY_LENGTH` | プロンプトに載せる既存問題の要約の長さ | 60 |
+| `GEMINI_BUDGET_BUCKET` | 日次上限のバケット名 | `gemini` |
 
 `MASTERY_CORRECT_COUNT` は優先度3「未定着」の判定基準。これがないと `selection.ts` にマジックナンバーが埋まる。
 
@@ -80,13 +91,13 @@ Gemini API で問題を生成し、保存して再利用する。出題時は保
 
 | バケット | 単位 | 理由 |
 | --- | --- | --- |
-| `gemini:user:<userId>` | ユーザーごと | 1ユーザーの暴走を防ぐ |
-| **`gemini:global`** | **アプリ全体** | **Gemini の無料枠は API キー単位の共有リソース。** ユーザー単位だけだと 50ユーザー × 上限 で枠を突破する |
+| `RateLimit`（`userId` + `bucket = gemini`） | ユーザーごと | 1ユーザーの暴走を防ぐ |
+| **`GlobalRateLimit`（`bucket = gemini`）** | **アプリ全体** | **Gemini の無料枠は API キー単位の共有リソース。** ユーザー単位だけだと 50ユーザー × 上限 で枠を突破する |
 
-`RateLimit` の一意キーは `[userId, bucket, windowStart]` なので、グローバル用は `userId` にセンチネル値（`"__global__"`）を入れて表現する。
+当初は `RateLimit.userId` にセンチネル値（`"__global__"`）を入れる案だったが、**`RateLimit.userId` は `User` への外部キーなので書き込めない。** ダミーの `User` 行を作る代わりに、アプリ全体用は `GlobalRateLimit`（一意キー `[bucket, windowStart]`）に分けた。窓は UTC の日付で区切る。
 
-- `GEMINI_DAILY_CALL_LIMIT`（ユーザー単位）と `GEMINI_GLOBAL_DAILY_LIMIT`（全体）の両方を超えたら生成しない
-- **カウンタの増分は原子的に行う。** 読み取り→比較→書き込みでは同時実行ですり抜ける。`upsert` + `increment`（`ON CONFLICT DO UPDATE SET count = count + 1`）を使う
+- `GEMINI_DAILY_CALL_LIMIT`（ユーザー単位）と `GEMINI_GLOBAL_DAILY_LIMIT`（全体）の**どちらか**を超えたら生成しない
+- **カウンタの増分は原子的に行う。** 読み取り→比較→書き込みでは同時実行ですり抜ける。`INSERT ... ON CONFLICT DO UPDATE SET count = count + 1 RETURNING count` を `$queryRaw` で実行し、増やした後の値で判定する
 - 超過は**エラーにせず**フォールバック扱いにする（画面を壊さない）
 - **`budget.ts` は HTTP 経路と夜間バッチ経路の両方を通す。** バッチ側だけ素通しにすると全体上限の意味がなくなる
 
@@ -133,6 +144,8 @@ selectQuestions({
 1. 間隔条件を満たす問題
 2. 満たさないが未正解の問題
 3. すべての問題（間隔条件を無視）
+
+`partitionByInterval(pool, attemptStats, now)` が `{ candidates, recentlyServed }` を返す（純粋関数）。`pool` は `listServableQuestions()` の結果、`attemptStats` は `listAttemptStats()` の結果。
 
 出題が確定した時点で `lastServedAt` を更新する。**解答時ではなく出題時。** 解かずに離脱した問題も「出した」扱いにする。
 

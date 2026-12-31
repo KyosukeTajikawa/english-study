@@ -148,3 +148,15 @@ model RateLimit {
 
   @@unique([userId, bucket, windowStart])
 }
+
+/// ユーザーに紐づかない、アプリ全体のレート制限（Gemini の日次上限など）。
+/// ★ RateLimit.userId は User への外部キーなので、センチネル値（"__global__"）では書き込めない。
+///   ダミーの User 行を作る代わりに、全体用はこのテーブルに分ける。
+model GlobalRateLimit {
+  id          String   @id @default(cuid())
+  bucket      String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@unique([bucket, windowStart])
+}

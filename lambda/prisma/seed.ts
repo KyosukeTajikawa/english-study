@@ -39,6 +39,41 @@ const SEED_VOCABULARIES = [
 ] as const;
 
 /**
+ * 開発用のダミー問題（doc/steps/06-question-engine.md の 7）。
+ * プールが空だと開発中に毎回フォールバック生成が走り、Gemini の無料枠を消費する。
+ * 形式は lambda/src/lib/questions/formats.ts、形は gemini/schema.ts の検証を通るものにする。
+ */
+const SEED_QUESTIONS = [
+  {
+    id: "seed-question-run-into-meaning-to-word",
+    vocabularyId: "seed-vocabulary-run-into",
+    format: "meaning-to-word",
+    prompt: "駅で昔の友人に「偶然出会った」。この「偶然出会う」に当たる表現は？",
+    choices: ["run into", "run out", "run over", "run after"],
+    answer: "run into",
+    explanation: "run into は「進む途中で突き当たる」イメージから「偶然出会う」。",
+  },
+  {
+    id: "seed-question-run-into-word-to-meaning",
+    vocabularyId: "seed-vocabulary-run-into",
+    format: "word-to-meaning",
+    prompt: "We ran into a problem with the server. の ran into の意味は？",
+    choices: ["（問題に）ぶつかった", "逃げ出した", "使い切った", "見直した"],
+    answer: "（問題に）ぶつかった",
+    explanation: "問題などに「突き当たる」ことから「（困難に）ぶつかる」。",
+  },
+  {
+    id: "seed-question-meticulous-fill-in-blank",
+    vocabularyId: "seed-vocabulary-meticulous",
+    format: "fill-in-blank",
+    prompt: "She is ___ about her notes and never misses a detail.",
+    choices: ["meticulous", "careless", "generous", "anxious"],
+    answer: "meticulous",
+    explanation: "「細部まで見落とさない」ので meticulous（きわめて慎重な）。",
+  },
+] as const;
+
+/**
  * シードを投入する。reset-test-db.ts からも呼ぶ（テスト用 DB をリセットした後）。
  * 呼び出し側が db の接続と切断を管理する。
  */
@@ -54,10 +89,16 @@ export async function seedDatabase(db: PrismaClient, email: string = SEED_USER_E
       const data = { ...vocabulary, examples: [...vocabulary.examples], userId: user.id };
       await tx.vocabulary.upsert({ where: { id }, update: data, create: { id, ...data } });
     }
+
+    for (const { id, ...question } of SEED_QUESTIONS) {
+      const data = { ...question, choices: [...question.choices] };
+      await tx.question.upsert({ where: { id }, update: data, create: { id, ...data } });
+    }
   });
 
   const count = await db.vocabulary.count({ where: { user: { email } } });
-  console.log(`seeded: user=${email}, vocabularies=${count}`);
+  const questions = await db.question.count({ where: { vocabulary: { user: { email } } } });
+  console.log(`seeded: user=${email}, vocabularies=${count}, questions=${questions}`);
 }
 
 async function main(): Promise<void> {
